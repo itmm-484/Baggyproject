@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Tutorial - Baggy Webhook Listener</title>
+  <style>
+    body { font-family: Arial, sans-serif; line-height:1.4; padding: 24px; color:#111 }
+    h1,h2{ color:#0b62a4 }
+    pre { background:#f6f8fa; padding:12px; border:1px solid #e1e4e8; overflow:auto }
+    code { font-family: Consolas, monospace; }
+    .note { background:#fffbe6; padding:8px; border-left:4px solid #ffd54f }
+  </style>
+</head>
+<body>
+  <h1>Tutorial: executar o projeto Baggy webhook listener</h1>
+  <p>Este documento descreve como preparar, rodar e testar o serviço que recebe webhooks da Baggy e persiste no PostgreSQL.</p>
+
+  <h2>Pré-requisitos</h2>
+  <ul>
+    <li>Node.js e npm (LTS)</li>
+    <li>PostgreSQL (banco 'pedidosdb' no exemplo)</li>
+    <li>ngrok (opcional, para expor local)</li>
+  </ul>
+
+  <h2>1. Configurar variáveis</h2>
+  <p>Crie um arquivo <code>.env</code> na raiz com a connection string:</p>
+  <pre><code>DATABASE_URL=postgres://postgres:SUASENHA@localhost:5432/pedidosdb
+PORT=3000</code></pre>
+
+  <h2>2. Instalar dependências</h2>
+  <pre><code>cd C:\Users\...\baggyproject
+npm install</code></pre>
+
+  <h2>3. Migrar o banco</h2>
+  <pre><code>npm run migrate</code></pre>
+
+  <h2>4. Iniciar o servidor</h2>
+  <p>Modo foreground (ver logs):</p>
+  <pre><code>node src/index.js</code></pre>
+  <p>Modo background (PowerShell):</p>
+  <pre><code>Start-Process node -ArgumentList 'src/index.js' -WindowStyle Hidden -PassThru</code></pre>
+
+  <h2>5. Expor com ngrok</h2>
+  <pre><code>.\scripts\start_ngrok.ps1 -Port 3000</code></pre>
+  <p>O script exibirá a URL pública (ex.: <code>https://xxxxx.ngrok-free.app/webhook</code>) — cole essa URL no painel de Webhooks da Baggy.</p>
+
+  <h2>6. Testar envio</h2>
+  <p>Enviar o sample local:</p>
+  <pre><code>$body = Get-Content -Raw -Path .\sample_order.json
+Invoke-RestMethod -Uri http://127.0.0.1:3000/webhook -Method Post -Body $body -ContentType 'application/json'</code></pre>
+  <p>Enviar via ngrok (substitua a URL):</p>
+  <pre><code>Invoke-RestMethod -Uri 'https://SEU_NGROK_URL/webhook' -Method Post -Body $body -ContentType 'application/json'</code></pre>
+
+  <h2>7. Seed de teste (5 pedidos)</h2>
+  <pre><code>node src/seed_random.js</code></pre>
+
+  <h2>8. Verificar dados no banco</h2>
+  <pre><code>node src/check_db.js
+
+-- ou SQL em pgAdmin:
+SELECT id, code, customer_name, customer_email, total, subtotal, discount, payment_status, payment_method, payment_parcels, shipping_name, shipping_price, city, state, zipcode, created_at, updated_at, inserted_at
+FROM baggy_orders
+WHERE id = 46704418;
+
+SELECT id, order_id, product_id, name, sku, quantity, price, total
+FROM baggy_order_items
+WHERE order_id = 46704418
+ORDER BY id;</code></pre>
+
+  <h2>9. Manter o serviço rodando</h2>
+  <p>Opções:</p>
+  <ul>
+    <li>PM2 (Linux/WSL) — <code>pm2 start src/index.js --name baggy-webhook</code></li>
+    <li>Windows service com <strong>nssm</strong> ou <strong>pm2-windows-service</strong>.</li>
+  </ul>
+
+  <h2>10. Diagnóstico rápido</h2>
+  <pre><code>Get-Process node -ErrorAction SilentlyContinue
+netstat -a -n -o | findstr ":3000"
+node src/check_db.js</code></pre>
+
+  <h2>Extras</h2>
+  <p>Se quiser que eu gere um PDF automaticamente, pode rodar este comando (no Windows) se tiver o Microsoft Edge instalado:</p>
+  <pre><code>&quot;C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe&quot; --headless --disable-gpu --print-to-pdf="baggy-webhook-tutorial.pdf" "file:///C:/Users/M-MARGARIDA-22/Desktop/baggyproject/docs/tutorial.html"
+  </code></pre>
+
+  <p class="note">Observação: se precisar que eu gere o PDF aqui, eu tento executar a conversão agora; caso contrário, basta abrir este arquivo HTML e imprimir como PDF.</p>
+</body>
+</html>
